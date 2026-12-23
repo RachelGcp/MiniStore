@@ -1,0 +1,56 @@
+# Deployment: tells Kubernetes "keep 2 copies (Pods) of this container running".
+# Replace OWNER/REPO with your lowercase GitHub owner and repository name.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ministore
+  labels:
+    app: ministore
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ministore
+  template:
+    metadata:
+      labels:
+        app: ministore
+    spec:
+      containers:
+        - name: ministore
+          # Image published by .github/workflows/cd.yml. For repeatable deployments,
+          # prefer a commit tag such as :sha-1a2b3c4 instead of :latest.
+          image: ghcr.io/OWNER/REPO:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          # Environment variables override appsettings.json (double underscore = ":").
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Production"   # use "Test" to demonstrate a TEST environment
+            - name: App__EnvironmentLabel
+              value: "PROD"
+          # Readiness: is the Pod ready to receive traffic? If not, the Service skips it.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          # Liveness: is the container still healthy? If not, Kubernetes restarts it.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1654          # the "app" user of the official ASP.NET image
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi

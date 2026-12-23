@@ -1,0 +1,42 @@
+/* Global styles. Kept intentionally small and plain. */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #1f2937;
+  background: #f9fafb;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  padding: 1rem 2rem;
+  background: #1e3a8a;
+}
+header a { color: #fff; text-decoration: none; font-weight: 600; }
+header .logo { font-size: 1.3rem; }
+
+main { max-width: 960px; margin: 0 auto; padding: 1rem 2rem; min-height: 70vh; }
+
+footer { text-align: center; padding: 1rem; color: #6b7280; font-size: 0.9rem; }
+
+.demo-banner { background: #f59e0b; color: #111; text-align: center; padding: 0.5rem; font-weight: 700; }
+.error { background: #fee2e2; color: #991b1b; padding: 0.75rem 1rem; border-radius: 6px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1rem; text-align: center; }
+.card img { max-width: 100%; height: auto; border-radius: 6px; }
+.price, .total { font-weight: 700; }
+.total { font-size: 1.2rem; }
+
+button {
+  background: #2563eb; color: #fff; border: 0; border-radius: 6px;
+  padding: 0.5rem 1rem; font-size: 1rem; cursor: pointer;
+}
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+button.secondary { background: #6b7280; }
+
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { padding: 0.6rem; border-bottom: 1px solid #e5e7eb; text-align: left; }
+input[type='number'] { width: 4.5rem; padding: 0.3rem; }

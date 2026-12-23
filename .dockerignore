@@ -1,0 +1,14 @@
+# Keep the Docker build context small and avoid copying local build output.
+**/node_modules
+**/dist
+**/bin
+**/obj
+**/.angular
+**/.vs
+.git
+.github
+k8s
+tests
+*.md
+Dockerfile
+.dockerignore

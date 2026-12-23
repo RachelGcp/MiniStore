@@ -1,0 +1,17 @@
+# Service: a stable name and IP inside the cluster that load-balances across the Pods.
+# Type ClusterIP means it is reachable only from inside the cluster.
+# Use "kubectl port-forward" to reach it from your computer (see README).
+apiVersion: v1
+kind: Service
+metadata:
+  name: ministore
+  labels:
+    app: ministore
+spec:
+  type: ClusterIP
+  selector:
+    app: ministore      # sends traffic to Pods with this label
+  ports:
+    - name: http
+      port: 80          # port of the Service
+      targetPort: 8080  # port of the container

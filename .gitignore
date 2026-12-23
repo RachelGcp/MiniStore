@@ -1,0 +1,18 @@
+# .NET
+bin/
+obj/
+publish/
+TestResults/
+*.user
+.vs/
+
+# Angular / Node
+node_modules/
+dist/
+.angular/
+*.log
+
+# Secrets and local settings must never be committed
+.env
+*.local.env
+appsettings.Secrets.json
