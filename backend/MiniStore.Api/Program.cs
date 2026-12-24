@@ -27,7 +27,7 @@ if (swaggerEnabled)
     app.UseSwagger();
     app.UseSwaggerUI(); // http://localhost:5080/swagger
 }
-
+//add comment for CI 
 // Serve the Angular files from wwwroot (they are copied there by Docker / publish steps).
 app.UseDefaultFiles();
 app.UseStaticFiles();
