@@ -11,6 +11,7 @@ public class OrderValidationException : Exception
 public interface IOrderService
 {
     Order PlaceOrder(CreateOrderRequest request);
+    Order GetOrderById(int id);
 }
 
 /// <summary>
@@ -54,5 +55,9 @@ public class OrderService : IOrderService
             _orders.Add(order);
         }
         return order;
+    }
+    public Order GetOrderById(int id)
+    {
+        return _orders[id];
     }
 }

@@ -25,4 +25,9 @@ public class OrdersController : ControllerBase
             return BadRequest(new ProblemDetails { Title = "Invalid order", Detail = ex.Message, Status = 400 });
         }
     }
+    [HttpGet]
+    public ActionResult<Order> GetOrderById(int id)
+    {
+        return Ok(_orders.GetOrderById(id));
+    }
 }
