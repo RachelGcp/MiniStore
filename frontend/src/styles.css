@@ -12,7 +12,7 @@ header {
   display: flex;
   justify-content: space-between;
   padding: 1rem 2rem;
-  background: #1e3a8a;
+  background: #d81616;
 }
 header a { color: #fff; text-decoration: none; font-weight: 600; }
 header .logo { font-size: 1.3rem; }
