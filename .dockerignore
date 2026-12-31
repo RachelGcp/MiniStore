@@ -5,6 +5,7 @@
 **/obj
 **/.angular
 **/.vs
+iis-publish
 .git
 .github
 k8s

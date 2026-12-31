@@ -1,9 +1,12 @@
 # CD = Continuous Delivery.
-# Runs after a push to main: build, test, then build a Docker image and push it to GHCR.
+# Runs after a push to main: build, test, then
+#   1. build a Docker image and push it to GHCR
+#   2. publish an IIS package, which the deploy-iis job copies to the IIS server
 #
 # IMPORTANT: pushing an image to a registry is NOT deploying the application.
 # The registry only STORES the image. Nothing is running until something
 # (docker run, Kubernetes, a cloud service) pulls the image and starts it.
+# The deploy-iis job is a separate path: it does not use the image.
 name: CD
 
 on:
@@ -49,6 +52,30 @@ jobs:
           dotnet build MiniStore.sln --configuration Release --no-restore
           dotnet test MiniStore.sln --configuration Release --no-build
 
+      # Same layout as the Docker image: the API plus the Angular files in wwwroot.
+      # IIS does not see the Docker variable App__Version, so the version is written
+      # into the packaged appsettings.json instead.
+      - name: Publish IIS package
+        run: |
+          dotnet publish backend/MiniStore.Api/MiniStore.Api.csproj \
+            --configuration Release --no-restore -p:UseAppHost=false --output iis-publish
+          mkdir -p iis-publish/wwwroot
+          cp -r frontend/dist/frontend/browser/. iis-publish/wwwroot/
+          if [ ! -f iis-publish/wwwroot/index.html ]; then
+            echo "::error::iis-publish/wwwroot/index.html is missing"
+            exit 1
+          fi
+          jq --arg v "sha-${GITHUB_SHA::7}" '.App.Version = $v' \
+            iis-publish/appsettings.json > appsettings.tmp
+          mv appsettings.tmp iis-publish/appsettings.json
+
+      - name: Upload IIS package
+        uses: actions/upload-artifact@v7
+        with:
+          name: iis-package
+          path: iis-publish
+          if-no-files-found: error
+
       # Image names must be lowercase, but the repository name may contain capitals.
       - name: Compute image name and version tag
         run: |
@@ -75,3 +102,67 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ env.VERSION }}
             ${{ env.IMAGE }}:latest
+
+  # Runs on the self-hosted runner installed on the IIS server itself.
+  # The site must already exist: see scripts/setup-iis.ps1.
+  deploy-iis:
+    needs: build-and-push
+    runs-on: [self-hosted, windows]
+    permissions:
+      contents: read
+    # Never run two deployments to the site at the same time.
+    concurrency:
+      group: deploy-iis
+      cancel-in-progress: false
+    steps:
+      # A self-hosted runner keeps its workspace between runs.
+      - name: Delete old package
+        shell: powershell
+        run: |
+          if (Test-Path -LiteralPath iis-publish) {
+            Remove-Item -LiteralPath iis-publish -Recurse -Force
+          }
+
+      - name: Download IIS package
+        uses: actions/download-artifact@v8
+        with:
+          name: iis-package
+          path: iis-publish
+
+      - name: Deploy to IIS
+        shell: powershell
+        env:
+          SITE_PATH: C:\inetpub\MiniStore
+        run: |
+          $source = Join-Path $env:GITHUB_WORKSPACE 'iis-publish'
+          $site = $env:SITE_PATH
+          $offline = Join-Path $site 'app_offline.htm'
+
+          # Check everything before touching the site: /MIR deletes files that are not in the source.
+          if (-not (Test-Path -LiteralPath $site)) {
+            throw "$site does not exist. Run scripts/setup-iis.ps1 on the server first."
+          }
+          foreach ($file in 'web.config', 'MiniStore.Api.dll', 'wwwroot\index.html') {
+            if (-not (Test-Path -LiteralPath (Join-Path $source $file))) {
+              throw "The package is incomplete: $file is missing."
+            }
+          }
+
+          try {
+            # IIS stops the app and releases locked DLLs while app_offline.htm exists.
+            Set-Content -LiteralPath $offline -Value 'MiniStore is being updated. Please try again in a moment.'
+            Start-Sleep -Seconds 5
+
+            # appsettings.Production.json belongs to the server and is never overwritten or deleted.
+            robocopy $source $site /MIR /R:5 /W:3 /NP /XF app_offline.htm appsettings.Production.json /XD logs
+            $code = $LASTEXITCODE
+            # Robocopy: 0-7 = success (1 = files were copied), 8 or higher = failure.
+            if ($code -ge 8) { throw "robocopy failed with exit code $code" }
+          }
+          finally {
+            Remove-Item -LiteralPath $offline -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $offline) {
+              throw "Could not remove $offline. The site stays offline until it is deleted."
+            }
+          }
+          exit 0

@@ -184,6 +184,19 @@ Test the published result: `cd publish/ministore; dotnet MiniStore.Api.dll --url
 
 ## 6. Deploy to IIS
 
+### Automatic deployment (CD)
+
+After every push to `main`, the `deploy-iis` job in `cd.yml` copies the new version to `C:\inetpub\MiniStore` through a self-hosted runner on the IIS server. One-time setup on the server:
+
+1. Install the [.NET 8 Hosting Bundle](https://dotnet.microsoft.com/download/dotnet/8.0) (the *Hosting Bundle*, not the SDK).
+2. In Windows PowerShell **as administrator**, run `scripts\setup-iis.ps1`. It creates the `MiniStore` site and application pool on port 8080 and can be run again safely.
+3. Create `C:\inetpub\MiniStore\appsettings.Production.json`. Deployments never overwrite or delete it.
+4. Install a self-hosted runner as a service under `NETWORK SERVICE`. **Only do this if the repository is private:** in a public repository, a pull request from a stranger could run code on the server.
+
+Then open http://localhost:8080 and http://localhost:8080/health. Orders are kept in memory, so each deployment clears them.
+
+### Manual deployment
+
 **On the Windows server (once):**
 
 1. Enable IIS: *Turn Windows features on or off* -> *Internet Information Services* (and *IIS Management Console*).
@@ -195,12 +208,12 @@ Test the published result: `cd publish/ministore; dotnet MiniStore.Api.dll --url
 
 **Application pool** (IIS Manager -> *Application Pools* -> *Add Application Pool*):
 
-4. Name `MiniStoreAppPool`, **.NET CLR version: No Managed Code** (ASP.NET Core runs its own runtime, IIS only forwards requests), Managed pipeline: Integrated.
-5. Give the pool identity read access to the folder: right-click `C:\inetpub\ministore` -> Properties -> Security -> add `IIS AppPool\MiniStoreAppPool` with *Read & execute*.
+4. Name `MiniStore`, **.NET CLR version: No Managed Code** (ASP.NET Core runs its own runtime, IIS only forwards requests), Managed pipeline: Integrated.
+5. Give the pool identity read access to the folder: right-click `C:\inetpub\ministore` -> Properties -> Security -> add `IIS AppPool\MiniStore` with *Read & execute*.
 
 **Site** (*Sites* -> *Add Website*):
 
-6. Site name `MiniStore`, Application pool `MiniStoreAppPool`, **Physical path** `C:\inetpub\ministore`.
+6. Site name `MiniStore`, Application pool `MiniStore`, **Physical path** `C:\inetpub\ministore`.
 7. Binding: type `http`, port `80`, **Host name** `ministore.local`. (Several sites can share port 80 when their host names differ.)
 8. For a test machine, map the name in `C:\Windows\System32\drivers\etc\hosts`: `127.0.0.1  ministore.local`. A real server needs a DNS record instead.
 
@@ -262,7 +275,7 @@ docker rm ministore
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `ci.yml` | Pull request to `main` | Restore, build Angular, build .NET, run tests, check the Angular output exists. Any failing step fails the run. |
-| `cd.yml` | Push to `main` | Build and test again, build the Docker image, tag it `sha-<7 chars of the commit>` and `latest`, push to GHCR. |
+| `cd.yml` | Push to `main` | Build and test again, build the Docker image, tag it `sha-<7 chars of the commit>` and `latest`, push to GHCR. Then deploy the published files to IIS through a self-hosted runner. |
 | `deploy-pages.yml` | Push to `main` | Build the Angular demo and publish it to GitHub Pages. |
 
 **Setup:** create a GitHub repository, push this code, then:
